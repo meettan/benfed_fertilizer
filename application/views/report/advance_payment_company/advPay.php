@@ -88,19 +88,60 @@ function exportAdviceToExcel() {
     const divToExport = document.getElementById('divadvToPrint');
     if (!divToExport) return alert("Advice div not found!");
 
-    // Wrap the content in a table for Excel
-    const tableHTML = '<table border="1">' + divToExport.innerHTML + '</table>';
+    // Work on a copy so that the page displayed in the browser is unchanged.
+    const exportCopy = divToExport.cloneNode(true);
+    exportCopy.style.display = 'block';
 
+    // Excel may decode Unicode spacing characters incorrectly when HTML is
+    // downloaded with an .xls extension. Convert them to ordinary spaces.
+    const walker = document.createTreeWalker(
+        exportCopy,
+        NodeFilter.SHOW_TEXT,
+        null,
+        false
+    );
+
+    let textNode;
+    while ((textNode = walker.nextNode())) {
+        textNode.nodeValue = textNode.nodeValue.replace(
+            /[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g,
+            ' '
+        );
+    }
+
+    const excelHTML = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <style>
+        body { font-family: Calibri, Arial, sans-serif; font-size: 12pt; }
+        table { border-collapse: collapse; }
+        td, th { vertical-align: top; }
+    </style>
+</head>
+<body>${exportCopy.innerHTML}</body>
+</html>`;
+
+    // UTF-8 BOM makes the encoding unambiguous to desktop Excel.
+    const excelBlob = new Blob(
+        ['\uFEFF', excelHTML],
+        { type: 'application/vnd.ms-excel;charset=utf-8' }
+    );
+
+    const objectUrl = URL.createObjectURL(excelBlob);
     const downloadLink = document.createElement('a');
-    const dataType = 'application/vnd.ms-excel;charset=utf-8';
-    const filename = 'Advice_Statement.xls';
-
-    downloadLink.href = 'data:' + dataType + ',' + encodeURIComponent(tableHTML);
-    downloadLink.download = filename;
-
+    downloadLink.href = objectUrl;
+    downloadLink.download = 'Advice_Statement.xls';
     document.body.appendChild(downloadLink);
     downloadLink.click();
     document.body.removeChild(downloadLink);
+
+    setTimeout(function () {
+        URL.revokeObjectURL(objectUrl);
+    }, 1000);
 }
 </script>
 
@@ -116,9 +157,9 @@ function exportAdviceToExcel() {
                         <h4>HEAD OFFICE: SOUTHEND CONCLAVE, 3RD FLOOR, 1582 RAJDANGA MAIN ROAD, KOLKATA-700107.</h4>
                         <h4>Company Payment Statement of Fertilizer Between:<?php echo  date("d/m/Y", strtotime($fDate)).' To '.date("d/m/Y", strtotime($tDate)) ?></h4>
     <?php //print_r($total_Voucher);  ?>
-                        <h5 style="text-align:left"><label><?php echo $companyName; ?>:</label>  &ensp;&ensp;<?php echo round($total_Voucher->taxable_amt,2); ?> Dr</h5> 
-                     <h5 style="text-align:left"><label><?php foreach($tableData as $bnk){ echo $bnk->bnk; break; };?>:</label> &ensp;&ensp;<?php echo round(($total_Voucher->taxable_amt - $total_Voucher->tds_amt),2); ?> Cr</h5>
-						<h5 style="text-align:left"><label>TDS U/S 194Q:</label> &ensp;&ensp;<?php echo round($total_Voucher->tds_amt,2); ?> Cr </h5>
+                        <h5 style="text-align:left"><label><?php echo $companyName; ?>:</label>&nbsp;&nbsp;<?php echo round($total_Voucher->taxable_amt,2); ?> Dr</h5> 
+                     <h5 style="text-align:left"><label><?php foreach($tableData as $bnk){ echo $bnk->bnk; break; };?>:</label>&nbsp;&nbsp;<?php echo round(($total_Voucher->taxable_amt - $total_Voucher->tds_amt),2); ?> Cr</h5>
+						<h5 style="text-align:left"><label>TDS U/S 194Q:</label>&nbsp;&nbsp;<?php echo round($total_Voucher->tds_amt,2); ?> Cr </h5>
                      <!--<h5 style="text-align:left"><label>Product:</label> <?php //echo $product->PROD_DESC; ?></h5>-->
 
                     </div>
@@ -216,7 +257,7 @@ function exportAdviceToExcel() {
 
                     <h4 style="text-align:left; margin-top: 30px;">Summary </h4>
 
-                    <table style="width: 100%;  background-color: #D5D5D5;"" id="example">
+                    <table style="width: 100%; background-color: #D5D5D5;" id="summaryTable">
 
                         <thead>
 
@@ -348,13 +389,18 @@ function exportAdviceToExcel() {
                     $cbank_name = $bnk->cbank;$cbranch_name = $bnk->cbnk_branch_name; $cacc_num = $bnk->cac_no;$cifsc=$bnk->cifsc;
                                                         break;
                                                     }; ?>
-                <p style="text-align:left"> &ensp;SCMF/FIN/&ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp;&ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp; &ensp;&ensp;<b>Date:<?=date('d/m/Y')?></b></p>
-                <h5 style="text-align:left;font-size:18px"><label>To</label> &ensp;&ensp;<br>The Manager</br><?=$bank_name?>,<br><?=$branch_name?>,
+                <table style="width:100%; border:none;" cellspacing="0" cellpadding="0">
+                    <tr style="border:none;">
+                        <td style="border:none; text-align:left;">SCMF/FIN/</td>
+                        <td style="border:none; text-align:right;"><b>Date: <?=date('d/m/Y')?></b></td>
+                    </tr>
+                </table>
+                <h5 style="text-align:left;font-size:18px"><label>To</label><br>The Manager<br><?=$bank_name?>,<br><?=$branch_name?>,
                 <br>Kolkata - 700019</h5>
             </div>
             <br>
            <div style="line-height: 1.6;font-size:18px">
-            Sir,<br>&ensp;&ensp; &ensp;&ensp; We are authorizing you to remit by debiting our Savings Account No.  <?=$acc_num?>  in favour of
+            Sir,<br><span style="display:inline-block; width:40px;"></span>We are authorizing you to remit by debiting our Savings Account No. <?=$acc_num?> in favour of
             <?=$comp_name?> through NEFT/RTGS/Fund Transfer, details are being provided below:
 
            <br><br>
