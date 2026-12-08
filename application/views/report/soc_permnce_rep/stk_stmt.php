@@ -805,6 +805,12 @@ function printDiv(){
                         <th>
                             SOCIETY
                         </th>
+                        <th>
+                            Ph No.
+                        </th>
+                        <th>
+                            email
+                        </th>
 
                         <th>
                         AMOUNT
@@ -903,7 +909,32 @@ function printDiv(){
 
                         </td>
                       
+                        <!-- ph_no -->
 
+                        <td class="text-center">
+
+                        <?php
+
+                        echo htmlspecialchars(
+                            $crd->ph_no ?? ''
+                        );
+
+                        ?>
+
+                        </td>
+                        <!-- email -->
+
+                        <td class="text-center">
+
+                        <?php
+
+                        echo htmlspecialchars(
+                            $crd->email ?? ''
+                        );
+
+                        ?>
+
+                        </td>
                         <!-- Sale Amount -->
 
                         <td class="tot_amt">
@@ -932,7 +963,7 @@ function printDiv(){
                     <tr>
 
                         <td
-                            colspan="10"
+                            colspan="5"
                             class="text-center"
                             style="
                                 padding:5px;
@@ -969,28 +1000,13 @@ function printDiv(){
 
                     <tr>
 
-                        <!-- <th
-                            colspan="5"
-                            style="text-align:right;"
-                        >
-
+                        <th colspan="6" class="text-right">
                             GRAND TOTAL
-
                         </th>
 
-
                         <th class="text-right">
-
-                            <?php
-
-                            echo number_format(
-                                $grand_total_amt,
-                                2
-                            );
-
-                            ?>
-
-                        </th> -->
+                            <?php echo number_format($grand_total_amt, 2); ?>
+                        </th>
 
                     </tr>
 
@@ -1059,6 +1075,14 @@ function printDiv(){
     src="https://cdnjs.cloudflare.com/ajax/libs/jszip/2.5.0/jszip.min.js">
 </script>
 
+<!-- Required for PDF export -->
+<script
+    src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.36/pdfmake.min.js">
+</script>
+<script
+    src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.36/vfs_fonts.js">
+</script>
+
 <script
     src="https://cdn.datatables.net/buttons/1.5.1/js/buttons.html5.min.js">
 </script>
@@ -1094,60 +1118,79 @@ $(document).ready(function(){
 
             {
                 extend:'excelHtml5',
-
                 text:'⬇ Convert to Excel',
-
-                title:
-                    'THE WEST BENGAL STATE CO-OP. MARKETING FEDERATION LTD.',
-
-                messageTop:
-                    'DISTRICT WISE SOCIETY LIST | Period: <?php echo addslashes($_SESSION["date"] ?? ""); ?>',
-
-                filename:
-                    'District_Wise_Society_List',
-
+                title:'THE WEST BENGAL STATE CO-OP. MARKETING FEDERATION LTD.',
+                messageTop:'DISTRICT WISE SOCIETY PERFORMANCE REPORT | Period: <?php echo addslashes($_SESSION["date"] ?? ""); ?>',
+                filename:'District_Wise_Society_Performance_Report',
                 exportOptions:{
-                    columns:':visible'
+                    columns:[0, 1, 2, 3, 4,5,6],
+                    modifier:{search:'applied', order:'applied'}
                 },
-
                 footer:true
+            },
+
+            {
+                extend:'pdfHtml5',
+                text:'⬇ Convert to PDF',
+                title:'THE WEST BENGAL STATE CO-OP. MARKETING FEDERATION LTD.',
+                messageTop:'DISTRICT WISE SOCIETY PERFORMANCE REPORT | Period: <?php echo addslashes($_SESSION["date"] ?? ""); ?>',
+                filename:'District_Wise_Society_Performance_Report',
+                orientation:'landscape',
+                pageSize:'A4',
+                exportOptions:{
+                    columns:[0, 1, 2, 3, 4,5,6],
+                    modifier:{search:'applied', order:'applied'}
+                },
+                footer:true,
+                customize:function(doc){
+                    doc.pageMargins = [20, 35, 20, 25];
+                    doc.defaultStyle.fontSize = 8;
+                    doc.styles.title = {
+                        fontSize: 13,
+                        bold: true,
+                        alignment: 'center',
+                        margin: [0, 0, 0, 6]
+                    };
+                    doc.styles.tableHeader = {
+                        bold: true,
+                        fontSize: 9,
+                        color: 'white',
+                        fillColor: '#173f67',
+                        alignment: 'center'
+                    };
+                    doc.styles.tableFooter = {
+                        bold: true,
+                        fontSize: 9,
+                        fillColor: '#e8eef5',
+                        color: '#172b3d'
+                    };
+
+                    var tableNode = doc.content.find(function(item){
+                        return item.table !== undefined;
+                    });
+
+                    if(tableNode){
+                        tableNode.table.widths = ['8%', '20%', '20%', '32%', '20%'];
+                        tableNode.layout = {
+                            hLineWidth: function(){ return 0.6; },
+                            vLineWidth: function(){ return 0.6; },
+                            hLineColor: function(){ return '#9aa8b5'; },
+                            vLineColor: function(){ return '#9aa8b5'; },
+                            paddingLeft: function(){ return 4; },
+                            paddingRight: function(){ return 4; },
+                            paddingTop: function(){ return 4; },
+                            paddingBottom: function(){ return 4; }
+                        };
+                    }
+                }
             }
 
         ],
 
         columnDefs:[
-
-            {
-                targets:[
-                    0,
-                    1,
-                    2,
-                    7,
-                    9,
-                    11,
-                    12,
-                    13,
-                    14,
-                    15,
-                    16,
-                    17,
-                    18,
-                    19,
-                    20
-                ],
-
-                className:'text-center'
-            },
-
-            {
-                targets:[
-                    21,
-                    22
-                ],
-
-                className:'text-right'
-            }
-
+            {targets:[0], className:'text-center'},
+            {targets:[1, 2, 3], className:'text-left'},
+            {targets:[4], className:'text-right'}
         ],
 
         language:{
@@ -1162,17 +1205,6 @@ $(document).ready(function(){
 
         },
 
-        footerCallback:function(
-            row,
-            data,
-            start,
-            end,
-            display
-        ){
-
-            
-
-        }
 
     });
 
